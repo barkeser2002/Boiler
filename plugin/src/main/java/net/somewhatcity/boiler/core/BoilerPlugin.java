@@ -20,6 +20,7 @@ import net.somewhatcity.boiler.api.display.IGuiManager;
 import net.somewhatcity.boiler.core.api.ImplBoilerApi;
 import net.somewhatcity.boiler.core.audio.plasmovoice.PlasmoLoader;
 import net.somewhatcity.boiler.core.audio.simplevoicechat.SvcLoader;
+import net.somewhatcity.boiler.core.commands.BoilerBukkitCommand;
 import net.somewhatcity.boiler.core.commands.BoilerCommand;
 import net.somewhatcity.boiler.core.display.BoilerSourceManager;
 import net.somewhatcity.boiler.core.display.ImplDisplayManager;
@@ -53,7 +54,7 @@ import java.util.logging.Logger;
 
 public class BoilerPlugin extends JavaPlugin {
 
-    public static final Executor EXECUTOR = Executors.newFixedThreadPool(1);
+    public static final Executor EXECUTOR = Executors.newCachedThreadPool();
     public static MapEngineApi MAP_ENGINE;
     public static Logger LOGGER;
     private static BoilerPlugin plugin;
@@ -65,10 +66,18 @@ public class BoilerPlugin extends JavaPlugin {
     private MediaMtx mediaMtx;
     private MediaMtxAuthServer mediaMtxAuthServer;
 
+    private boolean commandApiLoaded = false;
+
     @Override
     public void onLoad() {
         plugin = this;
-        CommandAPI.onLoad(new CommandAPIBukkitConfig(this));
+        try {
+            CommandAPI.onLoad(new CommandAPIBukkitConfig(this));
+            commandApiLoaded = true;
+        } catch (Exception e) {
+            getLogger().warning("CommandAPI could not be loaded for this Minecraft version: " + e.getMessage());
+            getLogger().warning("Commands will not be available.");
+        }
     }
 
     @Override
@@ -111,7 +120,9 @@ public class BoilerPlugin extends JavaPlugin {
 
         //this.platform = PlatformUtil.getPlatform(this, this.getClassLoader(), new ImplListenerBridge());
 
-        CommandAPI.onEnable();
+        if(commandApiLoaded) {
+            CommandAPI.onEnable();
+        }
 
         intervalManager = new UpdateIntervalManager(this);
 
@@ -151,8 +162,15 @@ public class BoilerPlugin extends JavaPlugin {
         pm.registerEvents(new PlayerJoinListener(), this);
 
         Bukkit.getScheduler().scheduleSyncDelayedTask(this, () -> {
-            System.out.println("registering boiler commands...");
-            new BoilerCommand();
+            if(commandApiLoaded) {
+                System.out.println("registering boiler commands...");
+                new BoilerCommand();
+            } else {
+                getLogger().info("Registering Bukkit fallback commands (CommandAPI not available for this version)...");
+                BoilerBukkitCommand bukkitCmd = new BoilerBukkitCommand();
+                getCommand("boiler").setExecutor(bukkitCmd);
+                getCommand("boiler").setTabCompleter(bukkitCmd);
+            }
         }, 10);
 
         Bukkit.getServer().getMessenger().registerOutgoingPluginChannel(this, "boiler:handshake_request");
@@ -172,9 +190,9 @@ public class BoilerPlugin extends JavaPlugin {
 
     @Override
     public void onDisable() {
-        mediaMtx.stop();
-        mediaMtxAuthServer.stop();
-        CommandAPI.onDisable();
+        if(mediaMtx != null) mediaMtx.stop();
+        if(mediaMtxAuthServer != null) mediaMtxAuthServer.stop();
+        if(commandApiLoaded) CommandAPI.onDisable();
     }
     public IDisplayManager displayManager() {
         return displayManager;

@@ -52,6 +52,21 @@ public class GstreamerSource implements IBoilerSource {
 
     @Override
     public void load(IBoilerDisplay display, JsonObject data) {
+        if (data.get("url") == null) {
+            JsonObject err = new JsonObject();
+            err.addProperty("message", "Missing 'url' argument");
+            display.source("error", err);
+            return;
+        }
+
+        if (!Util.isGstreamerInstalled()) {
+            JsonObject err = new JsonObject();
+            err.addProperty("message", "GStreamer is not installed on this system");
+            display.source("error", err);
+            return;
+        }
+
+        try {
         if(Platform.isWindows() || Platform.isMac()) GstreamerUtils.configurePaths();
 
         Gst.init("boiler_display_" + display.id());
@@ -132,17 +147,16 @@ public class GstreamerSource implements IBoilerSource {
                     Buffer buffer = sample.getBuffer();
                     ByteBuffer bb = buffer.map(false);
 
-                    BufferedImage img = new BufferedImage(width, height, BufferedImage.TYPE_INT_RGB);
-                    for (int y = 0; y < height; y++) {
-                        for (int x = 0; x < width; x++) {
-                            int index = y * width * 4 + x * 4;
-                            int b = bb.get(index) & 0xFF;
-                            int g = bb.get(index + 1) & 0xFF;
-                            int r = bb.get(index + 2) & 0xFF;
-                            int rgb = (r << 16) | (g << 8) | b;
-                            img.setRGB(x, y, rgb);
-                        }
+                    int[] rgbArray = new int[width * height];
+                    for (int i = 0; i < width * height; i++) {
+                        int index = i * 4;
+                        int b = bb.get(index) & 0xFF;
+                        int g = bb.get(index + 1) & 0xFF;
+                        int r = bb.get(index + 2) & 0xFF;
+                        rgbArray[i] = (r << 16) | (g << 8) | b;
                     }
+                    BufferedImage img = new BufferedImage(width, height, BufferedImage.TYPE_INT_RGB);
+                    img.setRGB(0, 0, width, height, rgbArray, 0, width);
 
                     currentImage = img;
 
@@ -203,6 +217,12 @@ public class GstreamerSource implements IBoilerSource {
 
         });
         playbackThread.start();
+
+        } catch (Exception | UnsatisfiedLinkError e) {
+            JsonObject err = new JsonObject();
+            err.addProperty("message", "GStreamer error: " + e.getMessage());
+            display.source("error", err);
+        }
     }
 
     @Override

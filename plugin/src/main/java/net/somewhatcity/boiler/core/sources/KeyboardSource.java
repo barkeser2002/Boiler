@@ -60,6 +60,12 @@ public class KeyboardSource implements IBoilerSource {
 
     @Override
     public void load(IBoilerDisplay display, JsonObject data) {
+        if (data.get("link") == null) {
+            JsonObject err = new JsonObject();
+            err.addProperty("message", "Missing 'link' argument");
+            display.source("error", err);
+            return;
+        }
         linkedId = data.get("link").getAsInt();
 
         try {

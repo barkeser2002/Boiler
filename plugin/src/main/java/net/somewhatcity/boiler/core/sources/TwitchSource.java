@@ -38,6 +38,14 @@ import java.util.concurrent.Executors;
 public class TwitchSource implements IBoilerSource {
     @Override
     public void load(IBoilerDisplay display, JsonObject data) {
+        if (data.get("url") == null) {
+            JsonObject err = new JsonObject();
+            err.addProperty("message", "Missing 'url' argument");
+            display.source("error", err);
+            return;
+        }
+
+        new Thread(() -> {
         OkHttpClient client = new OkHttpClient();
 
         Request request = new Request.Builder()
@@ -47,14 +55,23 @@ public class TwitchSource implements IBoilerSource {
 
         try(Response response = client.newCall(request).execute()) {
             JsonObject obj = (JsonObject) JsonParser.parseString(response.body().string());
+            if (!obj.has("urls") || !obj.getAsJsonObject("urls").has("480p")) {
+                JsonObject errObj = new JsonObject();
+                errObj.addProperty("message", "Stream not available or no 480p quality found");
+                display.source("error", errObj);
+                return;
+            }
             String streamUrl = obj.getAsJsonObject("urls").get("480p").getAsString();
             JsonObject load = new JsonObject();
             load.addProperty("url", streamUrl);
             load.addProperty("buffer", 100);
             display.source("ffmpeg-buffered", load);
         } catch (IOException e) {
-            throw new RuntimeException(e);
+            JsonObject errObj = new JsonObject();
+            errObj.addProperty("message", e.getMessage());
+            display.source("error", errObj);
         }
+        }).start();
     }
 
     @Override

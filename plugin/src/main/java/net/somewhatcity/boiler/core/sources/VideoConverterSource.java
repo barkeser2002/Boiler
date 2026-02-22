@@ -36,6 +36,12 @@ public class VideoConverterSource implements IBoilerSource {
 
     @Override
     public void load(IBoilerDisplay display, JsonObject data) {
+        if (data.get("url") == null) {
+            JsonObject err = new JsonObject();
+            err.addProperty("message", "Missing 'url' argument");
+            display.source("error", err);
+            return;
+        }
 
         String url = data.get("url").getAsString();
         String output = "./plugins/Boiler/temp/video_%s_%s_%s.mp4".formatted(display.width(), display.height(), url.replace("/", "")

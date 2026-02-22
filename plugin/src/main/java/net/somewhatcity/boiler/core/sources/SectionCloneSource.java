@@ -40,6 +40,12 @@ public class SectionCloneSource implements IBoilerSource {
 
     @Override
     public void load(IBoilerDisplay display, JsonObject data) {
+        if (data.get("id") == null || data.get("x") == null || data.get("y") == null) {
+            JsonObject err = new JsonObject();
+            err.addProperty("message", "Missing 'id', 'x', and/or 'y' argument");
+            display.source("error", err);
+            return;
+        }
         Bukkit.getScheduler().scheduleSyncDelayedTask(BoilerPlugin.getPlugin(), () -> {
             new Thread(() -> {
                 this.display = display;
@@ -47,6 +53,11 @@ public class SectionCloneSource implements IBoilerSource {
                 x = data.get("x").getAsInt();
                 y = data.get("y").getAsInt();
                 toClone = BoilerPlugin.getPlugin().displayManager().display(cloneId);
+                if (toClone == null) {
+                    JsonObject err = new JsonObject();
+                    err.addProperty("message", "Display #" + cloneId + " not found");
+                    display.source("error", err);
+                }
             }).start();
         }, 10);
     }
@@ -58,12 +69,15 @@ public class SectionCloneSource implements IBoilerSource {
 
     @Override
     public void draw(Graphics2D g2, Rectangle viewport) {
-        if(toClone.source() != null) {
+        if(toClone == null || toClone.source() == null) return;
+        try {
             BufferedImage snapshot = new BufferedImage(toClone.width(), toClone.height(), BufferedImage.TYPE_INT_ARGB);
             Graphics2D snapg = snapshot.createGraphics();
             toClone.source().draw(snapg, toClone.viewport());
             snapg.dispose();
             g2.drawImage(snapshot.getSubimage(x, y, display.width(), display.height()), 0, 0, null);
+        } catch (Exception e) {
+            // ignore draw errors (e.g. subimage out of bounds)
         }
 
     }

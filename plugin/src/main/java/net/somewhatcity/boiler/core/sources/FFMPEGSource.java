@@ -16,6 +16,7 @@ import net.somewhatcity.boiler.api.CreateCommandArguments;
 import net.somewhatcity.boiler.api.IBoilerSource;
 import net.somewhatcity.boiler.api.display.IBoilerDisplay;
 import net.somewhatcity.boiler.api.util.CommandArgumentType;
+import net.somewhatcity.boiler.core.BoilerPlugin;
 import net.somewhatcity.boiler.core.audio.BAudioPlayer;
 import org.bytedeco.javacv.FFmpegFrameGrabber;
 import org.bytedeco.javacv.Frame;
@@ -30,8 +31,6 @@ import java.io.ByteArrayInputStream;
 import java.io.IOException;
 import java.nio.ByteBuffer;
 import java.nio.ShortBuffer;
-import java.util.concurrent.ExecutorService;
-import java.util.concurrent.Executors;
 import java.util.concurrent.locks.LockSupport;
 
 @CreateCommandArguments(arguments = {
@@ -41,7 +40,6 @@ import java.util.concurrent.locks.LockSupport;
 public class FFMPEGSource implements IBoilerSource {
 
     private boolean running;
-    private static final ExecutorService EXECUTOR = Executors.newFixedThreadPool(12);
     private BufferedImage image;
     private AudioFormat SOURCE_FORMAT = new AudioFormat(48000, 16, 1, true, true);
     private final AudioFormat TARGET_FORMAT = new AudioFormat(AudioFormat.Encoding.PCM_SIGNED, 48000F, 16, 1, 2, 48000F, false);
@@ -51,12 +49,18 @@ public class FFMPEGSource implements IBoilerSource {
     private long lastAudio = 0;
     @Override
     public void load(IBoilerDisplay display, JsonObject data) {
+        if (data.get("url") == null) {
+            JsonObject err = new JsonObject();
+            err.addProperty("message", "Missing 'url' argument");
+            display.source("error", err);
+            return;
+        }
         String streamUrl = data.get("url").getAsString();
-        loop = data.get("loop").getAsBoolean();
+        loop = data.has("loop") && data.get("loop").getAsBoolean();
         bap = new BAudioPlayer(display);
 
         running = true;
-        EXECUTOR.execute(() -> {
+        BoilerPlugin.EXECUTOR.execute(() -> {
             try {
 
                 FFmpegFrameGrabber grabber;
@@ -69,6 +73,12 @@ public class FFMPEGSource implements IBoilerSource {
                 SOURCE_FORMAT = new AudioFormat(grabber.getSampleRate(), 16, grabber.getAudioChannels(), true, true);
                 while (running) {
                     try {
+                        // Backpressure: wait if audio queue is too large to prevent audio rushing ahead
+                        while (running && bap.getAudioQueueSize() > 9600) {
+                            LockSupport.parkNanos(1_000_000);
+                        }
+                        if (!running) break;
+
                         long start = System.nanoTime();
                         Frame frame = grabber.grabFrame();
 
@@ -109,15 +119,19 @@ public class FFMPEGSource implements IBoilerSource {
                         }
 
                     } catch (IOException e) {
-                        throw new RuntimeException(e);
+                        break;
                     }
                 }
 
                 JsonObject err = new JsonObject();
                 err.addProperty("message", "End of content");
                 display.source("error", err);
-            } catch (FFmpegFrameGrabber.Exception e) {
-                throw new RuntimeException(e);
+            } catch (Exception e) {
+                if (running) {
+                    JsonObject err = new JsonObject();
+                    err.addProperty("message", "FFMPEG error: " + e.getMessage());
+                    display.source("error", err);
+                }
             }
         });
     }
@@ -125,7 +139,7 @@ public class FFMPEGSource implements IBoilerSource {
     @Override
     public void unload() {
         running = false;
-        bap.stop();
+        if (bap != null) bap.stop();
     }
 
     @Override

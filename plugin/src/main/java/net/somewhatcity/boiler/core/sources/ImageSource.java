@@ -43,6 +43,11 @@ public class ImageSource implements IBoilerSource {
         }
 
         try {
+            if (data.get("url") == null) {
+                obj.addProperty("message", "Missing 'url' argument");
+                display.source("error", obj);
+                return;
+            }
             String url = data.get("url").getAsString();
             if(url.startsWith("file:")) {
                 url = url.substring(5);
@@ -62,16 +67,25 @@ public class ImageSource implements IBoilerSource {
                     image = ImageIO.read(bais);
 
                 } else {
-                    image = ImageIO.read(new URL(url));
+                    final String imageUrl = url;
+                    new Thread(() -> {
+                        try {
+                            image = ImageIO.read(new URL(imageUrl));
 
-                    ByteArrayOutputStream baos = new ByteArrayOutputStream();
-                    boolean success = ImageIO.write(image, "jpg", baos);
-                    if(!success) ImageIO.write(image, "png", baos);
-                    byte[] imageData = baos.toByteArray();
-                    String base64EncodedImage = Base64.getEncoder().encodeToString(imageData);
+                            ByteArrayOutputStream baos = new ByteArrayOutputStream();
+                            boolean success = ImageIO.write(image, "jpg", baos);
+                            if(!success) ImageIO.write(image, "png", baos);
+                            byte[] imageData = baos.toByteArray();
+                            String base64EncodedImage = Base64.getEncoder().encodeToString(imageData);
 
-                    data.addProperty("base64", base64EncodedImage);
-                    display.saveSourceData(data);
+                            data.addProperty("base64", base64EncodedImage);
+                            display.saveSourceData(data);
+                        } catch (IOException e) {
+                            JsonObject errObj = new JsonObject();
+                            errObj.addProperty("message", "Failed to load image: " + e.getMessage());
+                            display.source("error", errObj);
+                        }
+                    }).start();
                 }
             }
         } catch (IOException e) {

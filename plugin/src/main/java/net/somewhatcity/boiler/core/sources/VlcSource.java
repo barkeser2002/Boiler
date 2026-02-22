@@ -56,7 +56,14 @@ public class VlcSource implements IBoilerSource {
 
     @Override
     public void load(IBoilerDisplay display, JsonObject data) {
+        if (data.get("url") == null) {
+            JsonObject err = new JsonObject();
+            err.addProperty("message", "Missing 'url' argument");
+            display.source("error", err);
+            return;
+        }
 
+        try {
         bap = new BAudioPlayer(display);
         image = new BufferedImage(width, height, BufferedImage.TYPE_INT_ARGB);
         image.setAccelerationPriority(1.0f);
@@ -70,6 +77,11 @@ public class VlcSource implements IBoilerSource {
 
         mediaPlayer.media().play(data.get("url").getAsString());
 
+        } catch (Exception | UnsatisfiedLinkError e) {
+            JsonObject err = new JsonObject();
+            err.addProperty("message", "VLC not available: " + e.getMessage());
+            display.source("error", err);
+        }
     }
 
     @Override

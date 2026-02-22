@@ -160,19 +160,21 @@ public class ImplBoilerDisplay implements IBoilerDisplay, Listener {
         if(sourceConfig != null && sourceConfig.sourceType().equals(SourceType.SERVER)) {
             // nothing
         } else {
-            if(receivers.isEmpty() && renderTimer != null) {
-                renderTimer.cancel();
-                renderTimer = null;
-            } else if(renderTimer == null && !receivers.isEmpty()) {
-                renderTimer = new Timer();
-                renderTimer.schedule(new TimerTask() {
-                    @Override
-                    public void run() {
-                        if(mapDisplay() != null) {
-                            render();
+            synchronized (this) {
+                if (receivers.isEmpty() && renderTimer != null) {
+                    renderTimer.cancel();
+                    renderTimer = null;
+                } else if (renderTimer == null && !receivers.isEmpty()) {
+                    renderTimer = new Timer();
+                    renderTimer.schedule(new TimerTask() {
+                        @Override
+                        public void run() {
+                            if (mapDisplay() != null) {
+                                render();
+                            }
                         }
-                    }
-                }, 0, renderPeriod);
+                    }, 0, renderPeriod);
+                }
             }
         }
     }
@@ -264,7 +266,7 @@ public class ImplBoilerDisplay implements IBoilerDisplay, Listener {
         }
 
         autoTick = false;
-        renderTimer.cancel();
+        if (renderTimer != null) renderTimer.cancel();
 
         receivers.forEach(player -> {
             MAP_DISPLAY.despawn(player);
@@ -376,12 +378,6 @@ public class ImplBoilerDisplay implements IBoilerDisplay, Listener {
             try {
                 source = sourceClass.getDeclaredConstructor().newInstance();
                 source.load(this, data);
-
-                receivers.forEach(player -> {
-                    MAP_DISPLAY.despawn(player);
-                    BoilerClientUtil.sendRemoveDisplay(player, this);
-                });
-                receivers.clear();
 
             } catch (InstantiationException | IllegalAccessException | InvocationTargetException |
                      NoSuchMethodException e) {

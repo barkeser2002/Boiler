@@ -40,6 +40,12 @@ public class BoilerClientSource implements IBoilerSource {
 
     @Override
     public void load(IBoilerDisplay display, JsonObject data) {
+        if (data.get("url") == null) {
+            JsonObject err = new JsonObject();
+            err.addProperty("message", "Missing 'url' argument");
+            display.source("error", err);
+            return;
+        }
         this.display = display;
         String streamOut = display.rtspPublishUrl();
 

@@ -29,11 +29,24 @@ public class CloneSource implements IBoilerSource {
     private IBoilerDisplay toClone;
     @Override
     public void load(IBoilerDisplay display, JsonObject data) {
+        if (data.get("id") == null) {
+            JsonObject err = new JsonObject();
+            err.addProperty("message", "Missing 'id' argument");
+            display.source("error", err);
+            return;
+        }
         Bukkit.getScheduler().scheduleSyncDelayedTask(BoilerPlugin.getPlugin(), () -> {
             new Thread(() -> {
                 this.display = display;
                 int cloneId = data.get("id").getAsInt();
                 toClone = BoilerPlugin.getPlugin().displayManager().display(cloneId);
+
+                if(toClone == null) {
+                    JsonObject err = new JsonObject();
+                    err.addProperty("message", "Display #" + cloneId + " not found");
+                    display.source("error", err);
+                    return;
+                }
 
                 if(display.width() != toClone.width() || display.height() != toClone.height()) {
 
@@ -55,6 +68,7 @@ public class CloneSource implements IBoilerSource {
 
     @Override
     public void unload() {
+        if (display == null) return;
         display.mapDisplay().cutOffCloneGroupIds();
         display.renderPaused(false);
 

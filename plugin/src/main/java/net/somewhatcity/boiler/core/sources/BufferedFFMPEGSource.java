@@ -35,6 +35,7 @@ import java.util.ArrayList;
 import java.util.List;
 import java.util.Queue;
 import java.util.concurrent.ConcurrentLinkedDeque;
+import java.util.concurrent.locks.LockSupport;
 
 @CreateCommandArguments(arguments = {
         @CreateArgument(name = "buffer", type = CommandArgumentType.INTEGER),
@@ -57,8 +58,14 @@ public class BufferedFFMPEGSource implements IBoilerSource {
     @Override
     public void load(IBoilerDisplay display, JsonObject data) {
         this.display = display;
+        if (data.get("url") == null) {
+            JsonObject err = new JsonObject();
+            err.addProperty("message", "Missing 'url' argument");
+            display.source("error", err);
+            return;
+        }
         String streamUrl = data.get("url").getAsString();
-        bufferSize = data.get("buffer").getAsInt();
+        bufferSize = data.has("buffer") && data.get("buffer") != null ? data.get("buffer").getAsInt() : 100;
         buffer = new ConcurrentLinkedDeque<>();
         bap = new BAudioPlayer(display);
         running = true;
@@ -157,26 +164,34 @@ public class BufferedFFMPEGSource implements IBoilerSource {
 
                             }
                         }
+                    } else {
+                        LockSupport.parkNanos(5_000_000);
                     }
                 }
 
-            } catch (FrameGrabber.Exception e) {
-                throw new RuntimeException(e);
-            } catch (IOException e) {
-                throw new RuntimeException(e);
+            } catch (Exception e) {
+                if (running) {
+                    JsonObject err = new JsonObject();
+                    err.addProperty("message", "Buffered FFMPEG error: " + e.getMessage());
+                    display.source("error", err);
+                }
             }
         }).start();
 
         new Thread(() -> {
             while (running) {
                 if(!buffer.isEmpty()) {
-                    if(bap.getAudioQueueSize() <= 960) {
+                    if(bap.getAudioQueueSize() <= 4800) {
                         BoilerFrame frame = buffer.poll();
-
-                        image = frame.getImage();
-                        bap.play(frame.getAudio());
-                        //bap.queue(frame.getAudio());
+                        if (frame != null) {
+                            image = frame.getImage();
+                            bap.play(frame.getAudio());
+                        }
+                    } else {
+                        LockSupport.parkNanos(500_000);
                     }
+                } else {
+                    LockSupport.parkNanos(2_000_000);
                 }
             }
         }).start();
@@ -203,7 +218,7 @@ public class BufferedFFMPEGSource implements IBoilerSource {
     public void unload() {
         running = false;
         audioQueue.clear();
-        bap.stop();
+        if (bap != null) bap.stop();
     }
 
 

@@ -12,6 +12,7 @@ repositories {
     maven ("https://maven.maxhenkel.de/repository/public")
     maven ("https://m2.dv8tion.net/releases")
     maven ("https://jitpack.io")
+    maven("https://repo.codemc.org/repository/maven-public/")
     //maven("https://repo.plasmoverse.com/releases")
     //maven("https://repo.plasmoverse.com/snapshots")
 }
@@ -23,9 +24,10 @@ dependencies {
     runtimeOnly(project(":platform-paper-1.20.3"))
     runtimeOnly(project(":platform-paper-1.20.5"))
     runtimeOnly(project(":platform-paper-1.21.2"))
+    runtimeOnly(project(":platform-paper-1.21.11"))
      */
 
-    implementation("dev.jorel:commandapi-bukkit-shade:10.1.2")
+    implementation("dev.jorel:commandapi-bukkit-shade:9.7.0")
     implementation("de.maxhenkel.voicechat:voicechat-api:2.4.11")
     implementation("com.squareup.okhttp3:okhttp:4.11.0")
     implementation("uk.co.caprica:vlcj:4.8.2")
@@ -77,6 +79,12 @@ bukkit {
     softDepend = listOf("PlasmoVoice", "voicechat")
     version = rootProject.version.toString()
     //softDepend = listOf("voicechat")
+    commands {
+        register("boiler") {
+            description = "Boiler display management command"
+            usage = "/boiler <help|info|updateInterval|client|display>"
+        }
+    }
 }
 
 modrinth {
@@ -85,7 +93,7 @@ modrinth {
     versionNumber.set(rootProject.version.toString())
     versionType.set("release")
     uploadFile.set(tasks.shadowJar)
-    gameVersions.addAll(listOf("1.20", "1.20.1", "1.20.2", "1.20.3", "1.20.4", "1.20.6", "1.21"))
+    gameVersions.addAll(listOf("1.20", "1.20.1", "1.20.2", "1.20.3", "1.20.4", "1.20.6", "1.21", "1.21.11"))
     loaders.addAll(listOf("paper", "purpur"))
     dependencies {
         required.project("fCDPz9mZ")

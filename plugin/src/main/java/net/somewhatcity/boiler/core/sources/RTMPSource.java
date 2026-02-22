@@ -48,6 +48,12 @@ public class RTMPSource implements IBoilerSource {
 
     @Override
     public void load(IBoilerDisplay display, JsonObject data) {
+        if (data.get("url") == null) {
+            JsonObject err = new JsonObject();
+            err.addProperty("message", "Missing 'url' argument");
+            display.source("error", err);
+            return;
+        }
         String streamUrl = data.get("url").getAsString();
 
 
@@ -103,7 +109,7 @@ public class RTMPSource implements IBoilerSource {
                         }
 
                     } catch (IOException e) {
-                        throw new RuntimeException(e);
+                        break;
                     }
                 }
 
@@ -111,8 +117,12 @@ public class RTMPSource implements IBoilerSource {
                 err.addProperty("message", "Stream stopped");
                 display.source("error", err);
 
-            } catch (FFmpegFrameGrabber.Exception e) {
-                throw new RuntimeException(e);
+            } catch (Exception e) {
+                if (running) {
+                    JsonObject err = new JsonObject();
+                    err.addProperty("message", "RTMP error: " + e.getMessage());
+                    display.source("error", err);
+                }
             }
         });
     }

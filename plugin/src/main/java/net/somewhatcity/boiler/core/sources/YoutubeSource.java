@@ -37,6 +37,14 @@ import java.nio.charset.StandardCharsets;
 public class YoutubeSource implements IBoilerSource {
     @Override
     public void load(IBoilerDisplay display, JsonObject data) {
+        if (data.get("url") == null || data.get("quality") == null) {
+            JsonObject err = new JsonObject();
+            err.addProperty("message", "Missing 'quality' and/or 'url' argument");
+            display.source("error", err);
+            return;
+        }
+
+        new Thread(() -> {
         OkHttpClient client = new OkHttpClient();
 
         try {
@@ -92,6 +100,7 @@ public class YoutubeSource implements IBoilerSource {
             err.addProperty("message", e.getMessage());
             display.source("error", err);
         }
+        }).start();
     }
 
     @Override

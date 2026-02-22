@@ -40,20 +40,15 @@ public class ImplDisplayManager implements IDisplayManager {
         this.plugin = plugin;
         this.displays = new HashMap<>();
 
-        new Timer().schedule(new TimerTask() {
-            @Override
-            public void run() {
-                try {
-                    Collection<? extends Player> players = Bukkit.getOnlinePlayers();
-                    displays.forEach((key, value) -> {
-                        //if(value.autoTick()) players.forEach(value::tick);
-                        value.tick();
-                    });
-                } catch (Exception ex) {
-                    ex.printStackTrace();
-                }
+        Bukkit.getScheduler().runTaskTimer(plugin, () -> {
+            try {
+                displays.forEach((key, value) -> {
+                    value.tick();
+                });
+            } catch (Exception ex) {
+                ex.printStackTrace();
             }
-        }, 0, 1000);
+        }, 0L, 20L);
 
         Bukkit.getScheduler().runTaskLater(plugin, this::loadDisplays, 20);
     }
